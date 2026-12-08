@@ -183,6 +183,37 @@
         </small>
       </div>
 
+      <div [formGroup]="empresaForm" class="flex flex-column gap-2">
+        <div class="flex align-items-center gap-3">
+          <p-toggleswitch inputId="inactiva" formControlName="inactiva" />
+          <label for="inactiva" class="font-semibold">Inactivar la empresa</label>
+          @if (empresaForm.controls.inactiva.value) {
+            <p-tag value="Inactiva" severity="danger" icon="pi pi-lock" />
+          }
+        </div>
+        <small class="text-color-secondary">
+          Ninguno de sus usuarios puede iniciar sesión ni generar una API key, y sus API keys dejan de funcionar
+          al instante. Una sesión ya abierta en el panel sigue hasta que vence. No frena el envío a SIFEN de lo
+          ya emitido. Al reactivarla, todo vuelve a funcionar sin hacer nada.
+        </small>
+        @if (empresaForm.controls.inactiva.value) {
+          <label for="mensajeInactivacion" class="font-semibold mt-2">Mensaje para los usuarios</label>
+          <textarea
+            pTextarea
+            id="mensajeInactivacion"
+            formControlName="mensajeInactivacion"
+            rows="3"
+            maxlength="500"
+            class="w-full"
+            placeholder="Ej.: Cuenta suspendida por falta de pago. Comuníquese con administración."
+          ></textarea>
+          <small class="text-color-secondary">
+            Se muestra al intentar iniciar sesión ({{ empresaForm.controls.mensajeInactivacion.value?.length ?? 0 }}/500).
+            Si queda vacío, se muestra un mensaje genérico.
+          </small>
+        }
+      </div>
+
       <div [formGroup]="certificadoRenewForm" class="flex flex-column gap-3">
         <div>
           <span class="font-semibold">Renovar certificado</span>

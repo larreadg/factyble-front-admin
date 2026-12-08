@@ -12,6 +12,7 @@ import { PasswordModule } from 'primeng/password';
 import { SelectModule } from 'primeng/select';
 import { ToastModule } from 'primeng/toast';
 import { TagModule } from 'primeng/tag';
+import { TextareaModule } from 'primeng/textarea';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { EmpresaService } from '../../core/empresas/empresa.service';
 import {
@@ -40,6 +41,7 @@ import {
     PasswordModule,
     SelectModule,
     TagModule,
+    TextareaModule,
     ToastModule,
     ToggleSwitchModule,
   ],
@@ -94,6 +96,9 @@ export class EmpresaEditarPageComponent implements OnInit {
     csc: [''],
     cscId: [''],
     sifenPausado: [false],
+    // El toggle es "inactiva" (al revés que la columna `activo`), igual que "pausar" el envío.
+    inactiva: [false],
+    mensajeInactivacion: ['', Validators.maxLength(500)],
   });
 
   protected readonly certificadoRenewForm = this.formBuilder.group({
@@ -127,6 +132,8 @@ export class EmpresaEditarPageComponent implements OnInit {
           descMoneda: empresa.desc_moneda ?? '',
           cscId: empresa.csc_id,
           sifenPausado: empresa.sifen_pausado ?? false,
+          inactiva: empresa.activo === false,
+          mensajeInactivacion: empresa.mensaje_inactivacion ?? '',
         });
         cargarActividadesEconomicas(
           this.formBuilder,
@@ -283,6 +290,12 @@ export class EmpresaEditarPageComponent implements OnInit {
     }
     if (controls.sifenPausado.dirty) {
       payload.sifenPausado = raw.sifenPausado === true;
+    }
+    if (controls.inactiva.dirty) {
+      payload.activo = raw.inactiva !== true;
+    }
+    if (controls.mensajeInactivacion.dirty) {
+      payload.mensajeInactivacion = raw.mensajeInactivacion?.trim() || null;
     }
 
     if (raw.csc) {

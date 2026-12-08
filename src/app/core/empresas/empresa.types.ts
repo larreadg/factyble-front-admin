@@ -8,6 +8,9 @@ export interface Empresa {
   tipo_contribuyente: string;
   // Envío a SIFEN pausado (la emisión sigue; ver PUT sifenPausado).
   sifen_pausado: boolean;
+  // Empresa inactiva: sus usuarios no pueden loguearse ni usar sus API keys (ver PUT activo).
+  activo: boolean;
+  mensaje_inactivacion: string | null;
   fecha_creacion: string;
   cantidadEstablecimientos: number;
   cantidadUsuarios: number;
@@ -117,6 +120,10 @@ export interface EmpresaUpdatePayload {
   actividadesEconomicas?: ActividadEconomica[];
   // Pausa (true) o reanuda (false) el envío a SIFEN de la empresa.
   sifenPausado?: boolean;
+  // Inactiva (false) o reactiva (true) la empresa: corta el login y las API keys de sus usuarios.
+  activo?: boolean;
+  // Lo ven los usuarios al intentar entrar. Hasta 500 caracteres; null lo borra (vuelve el genérico).
+  mensajeInactivacion?: string | null;
   codMoneda?: string;
   descMoneda?: string | null;
   csc?: string;
@@ -142,6 +149,8 @@ export interface EmpresaDetail {
   // En orden: la primera es la principal.
   actividades_economicas: ActividadEconomica[];
   sifen_pausado: boolean;
+  activo: boolean;
+  mensaje_inactivacion: string | null;
   cod_moneda: string;
   desc_moneda: string | null;
   csc_id: string;
