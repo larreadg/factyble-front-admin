@@ -56,7 +56,7 @@
           <input pInputText id="direccion" formControlName="direccion" class="w-full" />
         </div>
 
-        <div class="col-12 md:col-4 flex flex-column gap-2">
+        <div class="col-6 md:col-3 flex flex-column gap-2">
           <label for="vigenteDesde" class="font-semibold">Vigente desde</label>
           <p-datepicker
             inputId="vigenteDesde"
@@ -67,12 +67,27 @@
           />
         </div>
 
-        <div class="col-6 md:col-4 flex flex-column gap-2">
+        <div class="col-6 md:col-3 flex flex-column gap-2">
+          <label for="vigenteHasta" class="font-semibold"
+            >Vigente hasta <span class="text-color-secondary font-normal">(opcional)</span></label
+          >
+          <p-datepicker
+            inputId="vigenteHasta"
+            formControlName="vigenteHasta"
+            dateFormat="yy-mm-dd"
+            [showIcon]="true"
+            [showClear]="true"
+            styleClass="w-full"
+          />
+          <small class="text-color-secondary">Se imprime en el KuDE. No viaja a SIFEN.</small>
+        </div>
+
+        <div class="col-6 md:col-3 flex flex-column gap-2">
           <label for="telefono" class="font-semibold">Teléfono</label>
           <input pInputText id="telefono" formControlName="telefono" class="w-full" />
         </div>
 
-        <div class="col-6 md:col-4 flex flex-column gap-2">
+        <div class="col-6 md:col-3 flex flex-column gap-2">
           <label for="ciudad" class="font-semibold">Ciudad</label>
           <input pInputText id="ciudad" formControlName="ciudad" class="w-full" />
         </div>
@@ -165,6 +180,108 @@
             styleClass="w-full"
           />
         </div>
+      </div>
+
+      <p-divider align="left"><span class="font-semibold">KuDE</span></p-divider>
+
+      <div [formGroup]="empresaForm" class="grid">
+        <div class="col-12 md:col-4 flex flex-column gap-2">
+          <label for="plantillaPdf" class="font-semibold">Plantilla</label>
+          <p-select
+            inputId="plantillaPdf"
+            formControlName="plantillaPdf"
+            [options]="plantillaPdfOptions"
+            optionLabel="label"
+            optionValue="value"
+            styleClass="w-full"
+          />
+          <small class="text-color-secondary">El administrador de la empresa también la cambia desde su panel.</small>
+        </div>
+
+        @if (esPlantillaA4()) {
+          <div class="col-12 md:col-8 flex flex-column gap-3 md:pt-5">
+            <div class="flex align-items-center gap-3">
+              <p-toggleswitch inputId="duplicarDoc" formControlName="duplicarDoc" />
+              <label for="duplicarDoc">Imprimir por duplicado (dos copias lado a lado en A4 horizontal)</label>
+            </div>
+            <div class="flex align-items-center gap-3">
+              <p-toggleswitch inputId="ajustarAltoPdf" formControlName="ajustarAltoPdf" />
+              <label for="ajustarAltoPdf">Recortar el alto de la hoja hasta el contenido (si entra en una página)</label>
+            </div>
+          </div>
+        }
+
+        @if (esPlantillaColor()) {
+          <div class="col-6 md:col-3 flex flex-column gap-2">
+            <label for="colorFondoPdf" class="font-semibold"
+              >Color de fondo <span class="text-color-secondary font-normal">(opcional)</span></label
+            >
+            <input pInputText id="colorFondoPdf" formControlName="colorFondoPdf" placeholder="#20A5DE" class="w-full" />
+            @if (controlHasError('colorFondoPdf')) {
+              <small class="text-red-500">Formato #RRGGBB.</small>
+            }
+          </div>
+          <div class="col-6 md:col-3 flex flex-column gap-2">
+            <label for="colorTextoPdf" class="font-semibold"
+              >Color de letra <span class="text-color-secondary font-normal">(opcional)</span></label
+            >
+            <input pInputText id="colorTextoPdf" formControlName="colorTextoPdf" placeholder="#FFFFFF" class="w-full" />
+            @if (controlHasError('colorTextoPdf')) {
+              <small class="text-red-500">Formato #RRGGBB.</small>
+            }
+          </div>
+          <div class="col-12 md:col-6 flex align-items-end">
+            <small class="text-color-secondary">
+              Sin fondo sale el celeste de Factyble con letra blanca. Con fondo y sin letra, la letra se calcula
+              (blanco o negro, la de mayor contraste).
+            </small>
+          </div>
+        }
+
+        <div class="col-12 flex flex-column gap-2">
+          <label for="pieKude" class="font-semibold"
+            >Pie del KuDE <span class="text-color-secondary font-normal">(opcional)</span></label
+          >
+          <textarea pTextarea id="pieKude" formControlName="pieKude" rows="5" class="w-full"></textarea>
+          <small class="text-color-secondary">
+            El texto debajo del CDC, en todas las plantillas. Admite saltos de línea y &lt;b&gt;, &lt;i&gt;, &lt;u&gt;;
+            hasta 1000 caracteres visibles y 8 líneas. Vacío imprime el texto de siempre.
+          </small>
+        </div>
+      </div>
+
+      <p-divider align="left"><span class="font-semibold">Operación</span></p-divider>
+
+      <div [formGroup]="empresaForm" class="flex flex-column gap-2">
+        <div class="flex align-items-center gap-3">
+          <p-toggleswitch inputId="modoPrueba" formControlName="modoPrueba" />
+          <label for="modoPrueba" class="font-semibold">Modo prueba</label>
+          @if (empresaForm.controls.modoPrueba.value) {
+            <p-tag value="Modo prueba" severity="info" icon="pi pi-flask" />
+          }
+        </div>
+        <small class="text-color-secondary">
+          Emite facturas y notas de crédito completas (numeradas, firmadas, con KuDE) que nunca se envían a SIFEN.
+          Solo se puede activar si la empresa no emitió documentos reales. Para salir, lo correcto es
+          <code>npm run modo-prueba:limpiar -- {{ empresa()?.id }}</code> en el servidor: borra los documentos de
+          prueba, resetea la numeración y apaga el modo. Apagarlo desde acá deja los documentos y la numeración
+          consumida.
+        </small>
+      </div>
+
+      <div [formGroup]="empresaForm" class="flex flex-column gap-2">
+        <div class="flex align-items-center gap-3">
+          <p-toggleswitch inputId="consultaRucSoloLocal" formControlName="consultaRucSoloLocal" />
+          <label for="consultaRucSoloLocal" class="font-semibold">Consultar RUC solo en el padrón local</label>
+          @if (empresaForm.controls.consultaRucSoloLocal.value) {
+            <p-tag value="RUC solo local" severity="secondary" />
+          }
+        </div>
+        <small class="text-color-secondary">
+          Para empresas que no toleran la demora de SIFEN al buscar o emitir. No se consulta SIFEN por los RUC: uno
+          que no está en el padrón se emite si su dígito verificador es correcto, y un estado bloqueante viejo no se
+          revalida. Si el RUC no existe, SIFEN rechaza el documento después de emitido.
+        </small>
       </div>
 
       <div [formGroup]="empresaForm" class="flex flex-column gap-2">
@@ -270,5 +387,9 @@
         <p-button label="Guardar cambios" icon="pi pi-check" iconPos="right" [loading]="saving()" (click)="submit()" />
       </div>
     </div>
+
+    @if (empresa(); as detalle) {
+      <app-empresa-estructura [empresa]="detalle" (cajaCreada)="recargarEstructura()" />
+    }
   }
 </div>

@@ -1,0 +1,185 @@
+<div class="flex flex-column gap-4">
+  <p-divider align="left"><span class="font-semibold">Establecimientos y cajas</span></p-divider>
+
+  <div class="flex align-items-center justify-content-between flex-wrap gap-3">
+    <small class="text-color-secondary">
+      Las secuencias muestran el último número emitido. Una caja con numeración externa la usa un dispositivo
+      que emite sin conexión; Factyble no numera sus facturas.
+    </small>
+    <p-button
+      label="Nueva caja de emisión externa"
+      icon="pi pi-plus"
+      severity="secondary"
+      [outlined]="true"
+      [disabled]="empresa().establecimientos.length === 0"
+      (click)="abrirDialogo()"
+    />
+  </div>
+
+  @for (establecimiento of empresa().establecimientos; track establecimiento.id) {
+    <div class="flex flex-column gap-2">
+      <div>
+        <span class="font-semibold">{{ establecimiento.codigo }} · {{ establecimiento.nombre }}</span>
+        <span class="text-color-secondary"> — {{ establecimiento.direccion }}</span>
+      </div>
+      <p-table [value]="establecimiento.cajas" dataKey="id" size="small" [tableStyle]="{ 'min-width': '40rem' }">
+        <ng-template #header>
+          <tr>
+            <th>Código</th>
+            <th>Nombre</th>
+            <th>Numeración de facturas</th>
+            <th class="text-right">Últ. factura</th>
+            <th class="text-right">Últ. NC</th>
+            <th class="text-right">Últ. recibo</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-caja>
+          <tr>
+            <td><span class="font-medium">{{ caja.codigo }}</span></td>
+            <td>{{ caja.nombre }}</td>
+            <td>
+              @if (caja.numeracion_factura_externa) {
+                <p-tag value="Externa" severity="info" icon="pi pi-mobile" />
+              } @else {
+                <p-tag value="Factyble" severity="secondary" />
+              }
+            </td>
+            <td class="text-right">{{ caja.secuencia_factura?.valor ?? 0 }}</td>
+            <td class="text-right">{{ caja.secuencia_nota_credito?.valor ?? 0 }}</td>
+            <td class="text-right">{{ caja.secuencia_recibo?.valor ?? 0 }}</td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="6" class="text-center text-color-secondary">Sin cajas.</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  } @empty {
+    <span class="text-color-secondary">La empresa no tiene establecimientos.</span>
+  }
+
+  <p-divider align="left"><span class="font-semibold">Usuarios</span></p-divider>
+
+  <p-table [value]="empresa().usuarios" dataKey="id" size="small" [tableStyle]="{ 'min-width': '40rem' }">
+    <ng-template #header>
+      <tr>
+        <th>Nombre</th>
+        <th>Email</th>
+        <th>Documento</th>
+        <th>Teléfono</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-usuario>
+      <tr>
+        <td>{{ usuario.nombres }} {{ usuario.apellidos }}</td>
+        <td>{{ usuario.email }}</td>
+        <td>{{ usuario.documento }}</td>
+        <td>{{ usuario.telefono }}</td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr>
+        <td colspan="4" class="text-center text-color-secondary">Sin usuarios.</td>
+      </tr>
+    </ng-template>
+  </p-table>
+
+  <p-divider align="left"><span class="font-semibold">Certificados</span></p-divider>
+
+  <p-table [value]="empresa().certificados" dataKey="id" size="small" [tableStyle]="{ 'min-width': '30rem' }">
+    <ng-template #header>
+      <tr>
+        <th>Alias</th>
+        <th>Vence</th>
+        <th>Estado</th>
+        <th>En uso</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-certificado>
+      <tr>
+        <td>{{ certificado.alias }}</td>
+        <td>{{ certificado.fecha_vencimiento?.slice(0, 10) }}</td>
+        <td><p-tag [value]="certificado.estado" [severity]="certificadoSeverity(certificado.estado)" /></td>
+        <td>
+          @if (certificado.activo) {
+            <p-tag value="Activo" severity="success" />
+          } @else {
+            <span class="text-color-secondary">—</span>
+          }
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr>
+        <td colspan="4" class="text-center text-color-secondary">Sin certificados.</td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
+
+<p-dialog
+  header="Nueva caja de emisión externa"
+  [visible]="dialogoVisible()"
+  (visibleChange)="dialogoVisible.set($event)"
+  [modal]="true"
+  [draggable]="false"
+  styleClass="w-full md:w-8 lg:w-6"
+>
+  @if (resultado(); as creada) {
+    <div class="flex flex-column gap-3">
+      <span>
+        Caja <span class="font-semibold">{{ creada.caja.codigo }} · {{ creada.caja.nombre }}</span> creada. Esta es la
+        configuración que necesita el dispositivo para armar el CDC sin conexión:
+      </span>
+      <pre class="surface-ground border-round p-3 m-0 overflow-auto text-sm">{{ configuracionTexto() }}</pre>
+      <div class="flex justify-content-end gap-2">
+        <p-button label="Copiar" icon="pi pi-copy" severity="secondary" [outlined]="true" (click)="copiarConfiguracion()" />
+        <p-button label="Cerrar" (click)="dialogoVisible.set(false)" />
+      </div>
+    </div>
+  } @else {
+    <form [formGroup]="cajaForm" class="flex flex-column gap-3" (ngSubmit)="crearCaja()">
+      <small class="text-color-secondary">
+        Siempre es una caja nueva, una por dispositivo: el dispositivo numera sus facturas y Factyble no puede emitir
+        facturas en ella (las notas de crédito y recibos sí los sigue numerando Factyble). No se puede volver atrás.
+      </small>
+
+      <div class="flex flex-column gap-2">
+        <label for="cajaEstablecimiento" class="font-semibold">Establecimiento</label>
+        <p-select
+          inputId="cajaEstablecimiento"
+          formControlName="establecimiento"
+          [options]="establecimientoOptions()"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full"
+          (onChange)="onEstablecimientoChange($event.value)"
+        />
+      </div>
+
+      <div class="grid">
+        <div class="col-12 md:col-4 flex flex-column gap-2">
+          <label for="cajaCodigo" class="font-semibold">Código (punto de expedición)</label>
+          <input pInputText id="cajaCodigo" formControlName="codigo" maxlength="3" class="w-full" />
+          @if (controlHasError('codigo')) {
+            <small class="text-red-500">3 dígitos, de 001 a 999.</small>
+          }
+        </div>
+        <div class="col-12 md:col-8 flex flex-column gap-2">
+          <label for="cajaNombre" class="font-semibold">Nombre</label>
+          <input pInputText id="cajaNombre" formControlName="nombre" placeholder="Dispositivo de la sucursal" class="w-full" />
+          @if (controlHasError('nombre')) {
+            <small class="text-red-500">Requerido.</small>
+          }
+        </div>
+      </div>
+
+      <div class="flex justify-content-end gap-2">
+        <p-button label="Cancelar" severity="secondary" [text]="true" (click)="dialogoVisible.set(false)" />
+        <p-button label="Crear caja" icon="pi pi-check" iconPos="right" type="submit" [loading]="creando()" />
+      </div>
+    </form>
+  }
+</p-dialog>

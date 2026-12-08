@@ -4,6 +4,8 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../auth/auth.types';
 import {
+  CajaExternaPayload,
+  CajaExternaResponse,
   EmpresaCreatePayload,
   EmpresaDetail,
   EmpresaPaginatedResponse,
@@ -66,6 +68,12 @@ export class EmpresaService {
 
     return this.http
       .put<ApiResponse<EmpresaDetail>>(`${environment.apiUrl}/empresa/${id}`, formData)
+      .pipe(map((response) => response.data));
+  }
+
+  crearCajaExterna(empresaId: number, payload: CajaExternaPayload): Observable<CajaExternaResponse> {
+    return this.http
+      .post<ApiResponse<CajaExternaResponse>>(`${environment.apiUrl}/empresa/${empresaId}/caja-externa`, payload)
       .pipe(map((response) => response.data));
   }
 }

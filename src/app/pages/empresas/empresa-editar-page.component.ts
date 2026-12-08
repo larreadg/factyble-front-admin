@@ -6,6 +6,7 @@ import { finalize } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
+import { DividerModule } from 'primeng/divider';
 import { FileSelectEvent, FileUploadModule } from 'primeng/fileupload';
 import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
@@ -15,12 +16,16 @@ import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { EmpresaService } from '../../core/empresas/empresa.service';
+import { mensajeDeError } from '../../core/http/errores';
 import {
+  EmpresaDetail,
   EmpresaUpdatePayload,
-  EmpresaValidationError,
+  PLANTILLA_PDF_DEFAULT,
+  PlantillaPdf,
   TipoContribuyente,
   TipoImpuesto,
 } from '../../core/empresas/empresa.types';
+import { EmpresaEstructuraComponent } from './empresa-estructura.component';
 import {
   ActividadesEconomicasFieldComponent,
   actividadesEconomicasPayload,
@@ -34,8 +39,10 @@ import {
     ReactiveFormsModule,
     RouterLink,
     ActividadesEconomicasFieldComponent,
+    EmpresaEstructuraComponent,
     ButtonModule,
     DatePickerModule,
+    DividerModule,
     FileUploadModule,
     InputTextModule,
     PasswordModule,
@@ -63,6 +70,15 @@ export class EmpresaEditarPageComponent implements OnInit {
   protected readonly logoFile = signal<File | null>(null);
   protected readonly certificadoFile = signal<File | null>(null);
   protected readonly certificadoActivoAlias = signal<string | null>(null);
+  // Establecimientos, cajas, usuarios y certificados (solo lectura, más el alta de caja externa).
+  protected readonly empresa = signal<EmpresaDetail | null>(null);
+
+  protected readonly plantillaPdfOptions: Array<{ label: string; value: PlantillaPdf }> = [
+    { label: 'A4 blanco y negro', value: 'FacturaBN' },
+    { label: 'A4 a color', value: 'Factura' },
+    { label: 'Ticket 80 mm', value: 'Factura80mm' },
+    { label: 'Ticket 58 mm', value: 'Factura58mm' },
+  ];
 
   protected readonly tipoContribuyenteOptions: Array<{ label: string; value: TipoContribuyente }> = [
     { label: 'Física', value: 'FISICA' },
@@ -85,6 +101,7 @@ export class EmpresaEditarPageComponent implements OnInit {
     timbrado: [''],
     direccion: [''],
     vigenteDesde: [null as Date | null],
+    vigenteHasta: [null as Date | null],
     telefono: [''],
     email: ['', Validators.email],
     ciudad: [''],
@@ -99,6 +116,16 @@ export class EmpresaEditarPageComponent implements OnInit {
     // El toggle es "inactiva" (al revés que la columna `activo`), igual que "pausar" el envío.
     inactiva: [false],
     mensajeInactivacion: ['', Validators.maxLength(500)],
+    modoPrueba: [false],
+    consultaRucSoloLocal: [false],
+    // KuDE: lo mismo que el ADMIN de la empresa configura desde su panel (salvo duplicar/ajustar alto).
+    plantillaPdf: [PLANTILLA_PDF_DEFAULT as PlantillaPdf],
+    duplicarDoc: [false],
+    ajustarAltoPdf: [false],
+    colorFondoPdf: ['', Validators.pattern(/^#[0-9A-Fa-f]{6}$/)],
+    colorTextoPdf: ['', Validators.pattern(/^#[0-9A-Fa-f]{6}$/)],
+    // El back valida el resto (1000 visibles, 8 líneas, etiquetas balanceadas); acá solo el tope crudo.
+    pieKude: ['', Validators.maxLength(4000)],
   });
 
   protected readonly certificadoRenewForm = this.formBuilder.group({
@@ -123,6 +150,7 @@ export class EmpresaEditarPageComponent implements OnInit {
           timbrado: empresa.timbrado,
           direccion: empresa.direccion,
           vigenteDesde: empresa.vigente_desde ? this.parseDateOnly(empresa.vigente_desde) : null,
+          vigenteHasta: empresa.vigente_hasta ? this.parseDateOnly(empresa.vigente_hasta) : null,
           telefono: empresa.telefono,
           email: empresa.email,
           ciudad: empresa.ciudad,
@@ -134,7 +162,16 @@ export class EmpresaEditarPageComponent implements OnInit {
           sifenPausado: empresa.sifen_pausado ?? false,
           inactiva: empresa.activo === false,
           mensajeInactivacion: empresa.mensaje_inactivacion ?? '',
+          modoPrueba: empresa.modo_prueba ?? false,
+          consultaRucSoloLocal: empresa.consulta_ruc_solo_local ?? false,
+          plantillaPdf: empresa.plantilla_pdf ?? PLANTILLA_PDF_DEFAULT,
+          duplicarDoc: empresa.duplicar_doc ?? false,
+          ajustarAltoPdf: empresa.ajustar_alto_pdf ?? false,
+          colorFondoPdf: empresa.color_fondo_pdf ?? '',
+          colorTextoPdf: empresa.color_texto_pdf ?? '',
+          pieKude: empresa.pie_kude ?? '',
         });
+        this.empresa.set(empresa);
         cargarActividadesEconomicas(
           this.formBuilder,
           this.empresaForm.controls.actividadesEconomicas,
@@ -153,6 +190,24 @@ export class EmpresaEditarPageComponent implements OnInit {
         });
         void this.router.navigate(['/empresas']);
       },
+    });
+  }
+
+  // Duplicar y ajustar alto solo aplican a las plantillas de hoja A4; los colores, solo a la de color.
+  protected esPlantillaA4(): boolean {
+    const plantilla = this.empresaForm.controls.plantillaPdf.value;
+    return plantilla === 'Factura' || plantilla === 'FacturaBN';
+  }
+
+  protected esPlantillaColor(): boolean {
+    return this.empresaForm.controls.plantillaPdf.value === 'Factura';
+  }
+
+  // Tras crear una caja externa se relee la empresa, pero solo para la estructura: el formulario
+  // puede tener cambios sin guardar y no se pisa.
+  protected recargarEstructura(): void {
+    this.empresaService.getEmpresaById(this.empresaId).subscribe({
+      next: (empresa) => this.empresa.set(empresa),
     });
   }
 
@@ -260,6 +315,9 @@ export class EmpresaEditarPageComponent implements OnInit {
     if (controls.vigenteDesde.dirty) {
       payload.vigenteDesde = this.toIsoDate(raw.vigenteDesde);
     }
+    if (controls.vigenteHasta.dirty) {
+      payload.vigenteHasta = raw.vigenteHasta ? this.toIsoDate(raw.vigenteHasta) : null;
+    }
     if (controls.telefono.dirty) {
       payload.telefono = raw.telefono ?? '';
     }
@@ -297,6 +355,32 @@ export class EmpresaEditarPageComponent implements OnInit {
     if (controls.mensajeInactivacion.dirty) {
       payload.mensajeInactivacion = raw.mensajeInactivacion?.trim() || null;
     }
+    if (controls.modoPrueba.dirty) {
+      payload.modoPrueba = raw.modoPrueba === true;
+    }
+    if (controls.consultaRucSoloLocal.dirty) {
+      payload.consultaRucSoloLocal = raw.consultaRucSoloLocal === true;
+    }
+    if (controls.plantillaPdf.dirty && raw.plantillaPdf) {
+      payload.plantillaPdf = raw.plantillaPdf;
+    }
+    if (controls.duplicarDoc.dirty) {
+      payload.duplicarDoc = raw.duplicarDoc === true;
+    }
+    if (controls.ajustarAltoPdf.dirty) {
+      payload.ajustarAltoPdf = raw.ajustarAltoPdf === true;
+    }
+    // "" borra el color (vuelve al celeste Factyble / letra calculada); el back normaliza a mayúsculas.
+    if (controls.colorFondoPdf.dirty) {
+      payload.colorFondoPdf = raw.colorFondoPdf?.trim() || null;
+    }
+    if (controls.colorTextoPdf.dirty) {
+      payload.colorTextoPdf = raw.colorTextoPdf?.trim() || null;
+    }
+    // Vacío vuelve al pie de siempre. No se recorta: los saltos de línea son parte del texto.
+    if (controls.pieKude.dirty) {
+      payload.pieKude = raw.pieKude?.trim() ? raw.pieKude : null;
+    }
 
     if (raw.csc) {
       payload.csc = raw.csc;
@@ -329,18 +413,6 @@ export class EmpresaEditarPageComponent implements OnInit {
   }
 
   private extractErrorMessage(error: HttpErrorResponse): string {
-    const data = error.error?.data;
-    const errores: EmpresaValidationError[] = Array.isArray(data?.errores) ? data.errores : [];
-
-    if (errores.length > 0) {
-      return errores.map((item) => item.mensaje).join(' ');
-    }
-
-    // Formato anterior del back: el array de express-validator directo en data.
-    if (Array.isArray(data) && data.length > 0) {
-      return data.map((item: { msg?: string }) => item.msg).filter(Boolean).join(' ');
-    }
-
-    return error.error?.message ?? 'Ocurrió un error inesperado. Intenta nuevamente.';
+    return mensajeDeError(error);
   }
 }
